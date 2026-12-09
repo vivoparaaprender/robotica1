@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Codey Rocky: Carrera de Bloques en Capibaria (3.º Primaria)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-warm: #fcf8f2;
+      --card-bg: #ffffff;
+      --text-main: #2d3436;
+      --mblock-blue: #4c97ff;
+      --mblock-blue-dark: #3373cc;
+      --mblock-purple: #9966ff;
+      --mblock-purple-dark: #774dcb;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: var(--bg-warm);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Estilo de bloques tipo Scratch / mBlock */
+    .scratch-block {
+      position: relative;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 3px;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .scratch-block::before {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: 12px;
+      width: 14px;
+      height: 4px;
+      background: inherit;
+      border-radius: 3px 3px 0 0;
+    }
+
+    .block-move {
+      background-color: var(--mblock-blue);
+      border: 1.5px solid var(--mblock-blue-dark);
+    }
+
+    .block-looks {
+      background-color: var(--mblock-purple);
+      border: 1.5px solid var(--mblock-purple-dark);
+    }
+
+    .block-active {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 3px #facc15, 0 4px 10px rgba(0, 0, 0, 0.3) !important;
+      z-index: 10;
+      filter: brightness(1.1);
+    }
+
+    /* Scrollbar limpio para secuencia de bloques */
+    .blocks-container::-webkit-scrollbar {
+      width: 5px;
+    }
+    .blocks-container::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.04);
+      border-radius: 8px;
+    }
+    .blocks-container::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.18);
+      border-radius: 8px;
+    }
+
+    /* Tablero 7x7 */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(7, 1fr);
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 470px;
+      background: #e9f2ea;
+      border: 4px solid #52796f;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(45, 52, 54, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .board-cell {
+      border: 1px dashed rgba(82, 121, 111, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background-color: rgba(255, 255, 255, 0.55);
+      transition: background-color 0.3s ease;
+    }
+
+    .board-cell:nth-child(even) {
+      background-color: rgba(235, 246, 238, 0.75);
+    }
+
+    /* Robot Codey Rocky animado */
+    .robot-entity {
+      position: absolute;
+      width: calc(100% / 7);
+      height: calc(100% / 7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: top 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  left 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    @keyframes bumpShake {
+      0%, 100% { transform: scale(1); }
+      30% { transform: scale(0.85) translateX(-4px); }
+      60% { transform: scale(1.1) translateX(4px); }
+    }
+
+    .bump-anim {
+      animation: bumpShake 0.35s ease;
+    }
+
+    @keyframes pulseTarget {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .target-pulse {
+      animation: pulseTarget 2s infinite ease-in-out;
+    }
+
+    /* Botones táctiles pizarra */
+    .btn-tactile {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-tactile:active {
+      transform: translateY(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 md:p-3">
+
+  <!-- CABECERA SUPERIOR COMPACTA -->
+  <header class="bg-white rounded-2xl shadow-sm border-2 border-amber-200 px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-2">
+    <!-- Título y Mascota Socy -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl bg-amber-100 border-2 border-amber-400 flex items-center justify-center text-2xl shadow-inner">
+        🦦
+      </div>
+      <div>
+        <h1 class="text-base md:text-lg font-bold text-slate-800 leading-tight">
+          Codey Rocky: <span class="text-amber-600">Carrera en Capibaria</span>
+        </h1>
+        <p class="text-[11px] font-bold text-slate-500">3.º Primaria · Escuela 4.0 · Ciencias Sociales</p>
+      </div>
+    </div>
+
+    <!-- Controles Centrales: Selector de Modo y Equipos -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-col">
+        <label for="modeSelect" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Bloque / Misión</label>
+        <select id="modeSelect" class="bg-amber-50 border-2 border-amber-300 text-slate-800 font-bold text-xs md:text-sm rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer">
+          <option value="practice">🎯 Modo Práctica (Calentamiento)</option>
+          <option value="tema1">🚦 Tema 1: El Rally de las Señales</option>
+          <option value="tema3">🏥 Tema 3: Repartidor de Servicios</option>
+          <option value="tema5">🧭 Tema 5: La Rosa de los Vientos</option>
+          <option value="custom">✏️ Pregunta Rápida (Libre)</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col">
+        <label for="teamCountSelect" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Equipos</label>
+        <select id="teamCountSelect" class="bg-slate-50 border-2 border-slate-300 text-slate-800 font-bold text-xs md:text-sm rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer">
+          <option value="4" selected>4 Equipos</option>
+          <option value="3">3 Equipos</option>
+          <option value="2">2 Equipos</option>
+        </select>
+      </div>
+
+      <!-- Temporizador de libreta -->
+      <div class="flex items-center gap-1.5 bg-slate-100 border-2 border-slate-200 rounded-xl px-2.5 py-1">
+        <span class="text-base">⏱️</span>
+        <span id="timerDisplay" class="font-display font-bold text-base md:text-lg text-slate-700 w-12 text-center">02:00</span>
+        <button onclick="startTimer(60)" class="btn-tactile bg-white hover:bg-amber-100 border border-slate-300 text-slate-700 font-extrabold text-xs px-2 py-1 rounded-lg" title="1 minuto">1m</button>
+        <button onclick="startTimer(120)" class="btn-tactile bg-white hover:bg-amber-100 border border-slate-300 text-slate-700 font-extrabold text-xs px-2 py-1 rounded-lg" title="2 minutos">2m</button>
+        <button onclick="togglePauseTimer()" id="btnPauseTimer" class="btn-tactile bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold text-xs px-2 py-1 rounded-lg" title="Pausar/Reanudar">⏯️</button>
+      </div>
+    </div>
+
+    <!-- Marcador Global y Botón Pregunta Rápida -->
+    <div class="flex items-center gap-2">
+      <div id="scoreboard" class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
+        <!-- Se rellena dinámicamente -->
+      </div>
+      <button onclick="resetAllScores()" class="btn-tactile text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2 py-1.5 rounded-xl" title="Reiniciar marcador a 0">
+        🔄 0 pts
+      </button>
+    </div>
+  </header>
+
+  <!-- ZONA PRINCIPAL: PANELES LATERALES + TABLERO CENTRAL -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+
+    <!-- COLUMNA IZQUIERDA: EQUIPO 1 (ROJO) Y EQUIPO 3 (VERDE) -->
+    <section class="lg:col-span-3 flex flex-col gap-2.5 justify-between">
+      <div id="panel-team-0" class="flex-1 flex flex-col"></div>
+      <div id="panel-team-2" class="flex-1 flex flex-col"></div>
+    </section>
+
+    <!-- COLUMNA CENTRAL: RETO + TABLERO 7x7 + BOTÓN ARRANCAR -->
+    <section class="lg:col-span-6 flex flex-col items-center justify-between gap-2">
+
+      <!-- Tarjeta de Pregunta / Reto Actual -->
+      <div class="w-full bg-white rounded-2xl border-2 border-indigo-200 shadow-sm p-2.5 md:p-3">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2">
+            <span id="challengeBadge" class="bg-indigo-100 text-indigo-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+              Modo Práctica · Reto 1/3
+            </span>
+            <button onclick="openCustomModal()" id="btnEditCustom" class="hidden text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-lg border border-amber-300">
+              ✏️ Editar pregunta
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="speakCurrentQuestion()" class="btn-tactile bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1" title="Leer pregunta en voz alta">
+              🔊 Leer
+            </button>
+            <button onclick="prevChallenge()" class="btn-tactile bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold px-2 py-1 rounded-xl" title="Reto anterior">◀</button>
+            <button onclick="nextChallenge()" class="btn-tactile bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold px-2 py-1 rounded-xl" title="Siguiente reto">▶</button>
+          </div>
+        </div>
+
+        <p id="questionText" class="text-sm md:text-base font-extrabold text-slate-800 leading-snug">
+          Cargando reto de Socy...
+        </p>
+
+        <!-- Chuleta visual de código libreta -->
+        <div class="mt-1.5 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-slate-600">
+          <span class="text-slate-400 uppercase font-extrabold">Código Libreta:</span>
+          <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md border border-blue-200"><b>A</b> = Avanzar 1</span>
+          <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md border border-blue-200"><b>I</b> = Girar Izquierda</span>
+          <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md border border-blue-200"><b>D</b> = Girar Derecha</span>
+          <span class="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md border border-purple-200"><b>L</b> = Luz Verde + 😊</span>
+        </div>
+      </div>
+
+      <!-- Contenedor del Tablero 7x7 con Rosa de los Vientos -->
+      <div class="relative w-full flex items-center justify-center my-auto">
+        <!-- Rosa de los Vientos flotante en esquina del tablero -->
+        <div class="hidden sm:flex flex-col items-center justify-center bg-white/95 border-2 border-amber-300 rounded-2xl p-1.5 shadow-md mr-2 select-none" title="Rosa de los Vientos">
+          <span class="text-[11px] font-black text-rose-600 leading-none">N</span>
+          <div class="flex items-center gap-1 my-0.5">
+            <span class="text-[10px] font-extrabold text-slate-600">O</span>
+            <span class="text-lg leading-none">🧭</span>
+            <span class="text-[10px] font-extrabold text-slate-600">E</span>
+          </div>
+          <span class="text-[10px] font-extrabold text-slate-600 leading-none">S</span>
+        </div>
+
+        <!-- Cuadrícula 7x7 -->
+        <div id="boardContainer" class="board-grid">
+          <!-- Celdas y robots renderizados por JS -->
+        </div>
+      </div>
+
+      <!-- Barra de Acción Principal -->
+      <div class="w-full flex flex-wrap items-center justify-center gap-2.5 bg-white rounded-2xl border-2 border-emerald-200 p-2 shadow-sm">
+        <button id="btnRunAll" onclick="runAllRobots()" class="btn-tactile bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-display font-bold text-base md:text-lg px-6 py-2 rounded-xl shadow-md flex items-center gap-2 cursor-pointer">
+          <span>🚀</span>
+          <span>¡ARRANCAR ROBOTS!</span>
+        </button>
+
+        <button id="btnResetPositions" onclick="resetPositionsOnly()" class="btn-tactile bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-extrabold text-xs md:text-sm px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+          <span>↩️</span>
+          <span>Recolocar en salidas</span>
+        </button>
+
+        <button onclick="clearAllTeamsPrograms()" class="btn-tactile bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs md:text-sm px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+          <span>🧹</span>
+          <span>Borrar códigos</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- COLUMNA DERECHA: EQUIPO 2 (AZUL) Y EQUIPO 4 (AMARILLO) -->
+    <section class="lg:col-span-3 flex flex-col gap-2.5 justify-between">
+      <div id="panel-team-1" class="flex-1 flex flex-col"></div>
+      <div id="panel-team-3" class="flex-1 flex flex-col"></div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE RESULTADOS DE LA RONDA -->
+  <div id="resultsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl border-4 border-amber-400 max-w-xl w-full p-5 shadow-2xl transform transition-all">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-3xl">🏆</span>
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">Resultados de la Carrera</h2>
+            <p id="resultCorrectAnswerText" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 mt-0.5">
+              Respuesta correcta: ...
+            </p>
+          </div>
+        </div>
+        <button onclick="closeResultsModal()" class="text-slate-400 hover:text-slate-700 font-black text-xl px-2">✕</button>
+      </div>
+
+      <div id="resultsList" class="space-y-2 my-4">
+        <!-- Filas de clasificación por cercanía -->
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+        <button onclick="repeatRound()" class="btn-tactile bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-sm px-4 py-2 rounded-xl border border-amber-300">
+          🔄 Repetir esta ronda
+        </button>
+        <button onclick="nextChallengeFromModal()" class="btn-tactile bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm px-5 py-2 rounded-xl shadow">
+          ➡️ Siguiente reto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PARA PREGUNTA RÁPIDA (LIBRE) -->
+  <div id="customQuestionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl border-4 border-indigo-400 max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold text-slate-800">✏️ Crear Pregunta Rápida para el Tablero</h2>
+        <button onclick="closeCustomModal()" class="text-slate-400 hover:text-slate-700 font-black text-xl">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">Enunciado de la pregunta:</label>
+          <input type="text" id="customQInput" placeholder="Ej: ¿Qué señal nos avisa de un peligro?" class="w-full border-2 border-slate-300 rounded-xl px-3 py-2 font-bold focus:border-indigo-500 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <div class="flex items-center gap-2">
+            <input type="radio" name="customCorrect" value="0" checked class="w-4 h-4 accent-emerald-600">
+            <span class="font-black text-indigo-600">Opción A:</span>
+            <input type="text" id="customOpt0" placeholder="Texto opción A" class="flex-1 border-2 border-slate-200 rounded-lg px-2.5 py-1 font-bold">
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="radio" name="customCorrect" value="1" class="w-4 h-4 accent-emerald-600">
+            <span class="font-black text-indigo-600">Opción B:</span>
+            <input type="text" id="customOpt1" placeholder="Texto opción B" class="flex-1 border-2 border-slate-200 rounded-lg px-2.5 py-1 font-bold">
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="radio" name="customCorrect" value="2" class="w-4 h-4 accent-emerald-600">
+            <span class="font-black text-indigo-600">Opción C:</span>
+            <input type="text" id="customOpt2" placeholder="Texto opción C" class="flex-1 border-2 border-slate-200 rounded-lg px-2.5 py-1 font-bold">
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 font-semibold">Marca el círculo de la izquierda en la opción que sea la correcta.</p>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+        <button onclick="closeCustomModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl text-sm">Cancelar</button>
+        <button onclick="saveCustomQuestion()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-5 py-2 rounded-xl text-sm shadow">Colocar en el mapa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENSAJE FLOTANTE DE AVISO (SIN ALERT) -->
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-800 text-white font-bold text-sm px-4 py-2.5 rounded-2xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Aviso
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SINTETIZADOR DE SONIDO (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+    // =========================================================================
+    const AudioEngine = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) ctx = new AudioContext();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.12, vol = 0.15, delay = 0) {
+        const audioCtx = getCtx();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      }
+
+      return {
+        click: () => playTone(520, 'triangle', 0.07, 0.12),
+        step: () => playTone(340, 'sine', 0.1, 0.14),
+        turn: () => playTone(440, 'triangle', 0.09, 0.12),
+        led: () => {
+          playTone(660, 'sine', 0.12, 0.15, 0);
+          playTone(880, 'sine', 0.18, 0.15, 0.09);
+        },
+        bump: () => {
+          playTone(150, 'sawtooth', 0.18, 0.18, 0);
+          playTone(110, 'sawtooth', 0.2, 0.18, 0.1);
+        },
+        win: () => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(f, 'triangle', 0.22, 0.16, idx * 0.1);
+          });
+        },
+        alarm: () => {
+          playTone(880, 'sine', 0.25, 0.18, 0);
+          playTone(660, 'sine', 0.25, 0.18, 0.28);
+          playTone(880, 'sine', 0.35, 0.18, 0.56);
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 2. CONFIGURACIÓN DE EQUIPOS Y ORIENTACIÓN EN CUADRÍCULA 7x7
+    // =========================================================================
+    // Direcciones: 0 = Norte (Arriba), 1 = Este (Derecha), 2 = Sur (Abajo), 3 = Oeste (Izquierda)
+    const DIR_VECTORS = [
+      { dr: -1, dc: 0, angle: -90, label: 'Norte ↑' },
+      { dr: 0, dc: 1,  angle: 0,   label: 'Este →' },
+      { dr: 1, dc: 0,  angle: 90,  label: 'Sur ↓' },
+      { dr: 0, dc: -1, angle: 180, label: 'Oeste ←' }
+    ];
+
+    const TEAMS_CONFIG = [
+      {
+        id: 0,
+        name: 'Equipo 1 · Rojo',
+        shortName: 'Rojo',
+        cornerLabel: 'Sal. Sup-Izq (Mirando →)',
+        startRow: 0,
+        startCol: 0,
+        startDir: 1, // Este (derecha)
+        colorHex: '#ef4444',
+        bgLight: 'bg-rose-50',
+        borderClass: 'border-rose-400',
+        headerBg: 'bg-rose-500',
+        badgeBg: 'bg-rose-100 text-rose-800 border-rose-300'
+      },
+      {
+        id: 1,
+        name: 'Equipo 2 · Azul',
+        shortName: 'Azul',
+        cornerLabel: 'Sal. Sup-Der (Mirando ←)',
+        startRow: 0,
+        startCol: 6,
+        startDir: 3, // Oeste (izquierda)
+        colorHex: '#3b82f6',
+        bgLight: 'bg-blue-50',
+        borderClass: 'border-blue-400',
+        headerBg: 'bg-blue-600',
+        badgeBg: 'bg-blue-100 text-blue-800 border-blue-300'
+      },
+      {
+        id: 2,
+        name: 'Equipo 3 · Verde',
+        shortName: 'Verde',
+        cornerLabel: 'Sal. Inf-Izq (Mirando →)',
+        startRow: 6,
+        startCol: 0,
+        startDir: 1, // Este (derecha)
+        colorHex: '#10b981',
+        bgLight: 'bg-emerald-50',
+        borderClass: 'border-emerald-400',
+        headerBg: 'bg-emerald-600',
+        badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-300'
+      },
+      {
+        id: 3,
+        name: 'Equipo 4 · Amarillo',
+        shortName: 'Amarillo',
+        cornerLabel: 'Sal. Inf-Der (Mirando ←)',
+        startRow: 6,
+        startCol: 6,
+        startDir: 3, // Oeste (izquierda)
+        colorHex: '#f59e0b',
+        bgLight: 'bg-amber-50',
+        borderClass: 'border-amber-400',
+        headerBg: 'bg-amber-500',
+        badgeBg: 'bg-amber-100 text-amber-900 border-amber-300'
+      }
+    ];
+
+    // =========================================================================
+    // 3. BANCO DE RETOS (MODO PRÁCTICA + TEMAS DE 3.º PRIMARIA)
+    // =========================================================================
+    const CHALLENGES_DB = {
+      practice: [
+        {
+          id: 'p1',
+          isPractice: true,
+          question: '🎯 PRÁCTICA 1: ¡Llevad vuestro Codey Rocky hasta la bandera central de Socy (casilla del centro) para probar los giros!',
+          options: [
+            { label: 'Meta Socy', sub: '¡Punto central!', icon: '🦦🎯', row: 3, col: 3, isCorrect: true, style: 'bg-amber-100 border-amber-500 text-amber-950' }
+          ]
+        },
+        {
+          id: 'p2',
+          isPractice: true,
+          question: '⭐ PRÁCTICA 2: Ahora Socy se ha movido un poco más arriba. Calculad los pasos y giros hasta la Estrella.',
+          options: [
+            { label: 'Estrella Guía', sub: '¡Objetivo!', icon: '⭐', row: 2, col: 3, isCorrect: true, style: 'bg-yellow-100 border-yellow-500 text-yellow-950' }
+          ]
+        },
+        {
+          id: 'p3',
+          isPractice: true,
+          question: '💡 PRÁCTICA 3: Llegad hasta el trofeo de Capibaria y terminad encendiendo la Luz Verde (bloque L) para ganar +20 pts extra.',
+          options: [
+            { label: 'Trofeo', sub: '+ Luz Verde (L)', icon: '🏆', row: 4, col: 3, isCorrect: true, style: 'bg-emerald-100 border-emerald-500 text-emerald-950' }
+          ]
+        }
+      ],
+      tema1: [
+        {
+          id: 't1_1',
+          question: '🔺 ¿Qué señal de tráfico tiene forma TRIANGULAR con el borde rojo y nos avisa de un riesgo cerca?',
+          options: [
+            { label: 'Peligro', sub: 'Triángulo rojo', icon: '⚠️', row: 2, col: 2, isCorrect: true, style: 'bg-rose-50 border-rose-400 text-rose-900' },
+            { label: 'Obligación', sub: 'Círculo azul', icon: '🔵', row: 2, col: 4, isCorrect: false, style: 'bg-blue-50 border-blue-400 text-blue-900' },
+            { label: 'Información', sub: 'Cuadrada azul', icon: 'ℹ️', row: 4, col: 3, isCorrect: false, style: 'bg-sky-50 border-sky-400 text-sky-900' }
+          ]
+        },
+        {
+          id: 't1_2',
+          question: '⭕ Ves una señal CIRCULAR con el borde rojo que te dice lo que NO puedes hacer (como no pasar en bici). ¿Cuál es?',
+          options: [
+            { label: 'Información', sub: 'Datos útiles', icon: '🅿️', row: 2, col: 3, isCorrect: false, style: 'bg-sky-50 border-sky-400 text-sky-900' },
+            { label: 'Prohibición', sub: 'Círculo borde rojo', icon: '⛔', row: 4, col: 2, isCorrect: true, style: 'bg-rose-50 border-rose-400 text-rose-900' },
+            { label: 'Peligro', sub: 'Riesgo cerca', icon: '🚧', row: 4, col: 4, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' }
+          ]
+        },
+        {
+          id: 't1_3',
+          question: '👀 Según la "regla de la mirada" de Socy, ¿en qué orden miramos antes de cruzar un paso de peatones?',
+          options: [
+            { label: 'Solo frente', sub: 'Y cruzar rápido', icon: '🏃', row: 2, col: 2, isCorrect: false, style: 'bg-slate-50 border-slate-400 text-slate-900' },
+            { label: 'Izq - Der - Izq', sub: 'Regla segura', icon: '👀✅', row: 3, col: 3, isCorrect: true, style: 'bg-emerald-50 border-emerald-500 text-emerald-900' },
+            { label: 'Arriba y abajo', sub: 'Mirar al cielo', icon: '☁️', row: 4, col: 4, isCorrect: false, style: 'bg-indigo-50 border-indigo-400 text-indigo-900' }
+          ]
+        },
+        {
+          id: 't1_4',
+          question: '💡 Se ha fundido una farola del parque y hay papeles en el suelo. ¿Qué servicio del Ayuntamiento actúa?',
+          options: [
+            { label: 'Limpieza y Mant.', sub: 'Arregla y limpia', icon: '🧹💡', row: 2, col: 4, isCorrect: true, style: 'bg-emerald-50 border-emerald-500 text-emerald-900' },
+            { label: 'Servicios Sociales', sub: 'Ayuda familias', icon: '🤝', row: 4, col: 2, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Transporte', sub: 'Autobuses', icon: '🚌', row: 4, col: 4, isCorrect: false, style: 'bg-blue-50 border-blue-400 text-blue-900' }
+          ]
+        },
+        {
+          id: 't1_5',
+          question: '🏛️ ¿Qué institución de España está formada por el Congreso y el Senado y se encarga de CREAR las leyes?',
+          options: [
+            { label: 'El Gobierno', sub: 'Dirige el país', icon: '🏢', row: 2, col: 2, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Los Tribunales', sub: 'Jueces y juezas', icon: '⚖️', row: 2, col: 4, isCorrect: false, style: 'bg-purple-50 border-purple-400 text-purple-900' },
+            { label: 'El Parlamento', sub: 'Cortes Generales', icon: '🏛️📜', row: 4, col: 3, isCorrect: true, style: 'bg-indigo-50 border-indigo-500 text-indigo-900' }
+          ]
+        },
+        {
+          id: 't1_6',
+          question: '🔵 En el carril bici ves una señal CIRCULAR de color AZUL con una bicicleta blanca. ¿Qué indica?',
+          options: [
+            { label: 'Obligación', sub: 'Hay que cumplirla', icon: '🚲🔵', row: 3, col: 2, isCorrect: true, style: 'bg-blue-50 border-blue-500 text-blue-900' },
+            { label: 'Prohibición', sub: 'Prohibido pasar', icon: '🚫', row: 3, col: 4, isCorrect: false, style: 'bg-rose-50 border-rose-400 text-rose-900' },
+            { label: 'Peligro', sub: 'Cuidado obras', icon: '⚠️', row: 5, col: 3, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' }
+          ]
+        }
+      ],
+      tema3: [
+        {
+          id: 't3_1',
+          question: '🚑 Un vecino se ha hecho daño en el pie y necesita ir al centro de salud. Lleva tu Robot Repartidor al servicio de:',
+          options: [
+            { label: 'Sanidad', sub: 'Centro de Salud', icon: '🏥🚑', row: 2, col: 3, isCorrect: true, style: 'bg-rose-50 border-rose-500 text-rose-900' },
+            { label: 'Comercio', sub: 'Tienda de ropa', icon: '🛍️', row: 4, col: 2, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Turismo', sub: 'Hotel de playa', icon: '🏖️', row: 4, col: 4, isCorrect: false, style: 'bg-sky-50 border-sky-400 text-sky-900' }
+          ]
+        },
+        {
+          id: 't3_2',
+          question: '🏛️ ¿Cuál de estos servicios es un SERVICIO PÚBLICO organizado por el Ayuntamiento o el Gobierno para todos?',
+          options: [
+            { label: 'Cine privado', sub: 'Empresa particular', icon: '🎬', row: 2, col: 2, isCorrect: false, style: 'bg-purple-50 border-purple-400 text-purple-900' },
+            { label: 'Restaurante', sub: 'Negocio privado', icon: '🍽️', row: 2, col: 4, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Bomberos / Cole', sub: 'Servicio Público', icon: '🚒🏫', row: 4, col: 3, isCorrect: true, style: 'bg-emerald-50 border-emerald-500 text-emerald-900' }
+          ]
+        },
+        {
+          id: 't3_3',
+          question: '🛒 Vas a la panadería de tu barrio a comprar una barra de pan para ti. ¿Qué tipo de comercio es?',
+          options: [
+            { label: 'Comercio Minorista', sub: 'Vende al público', icon: '🥖🏪', row: 3, col: 4, isCorrect: true, style: 'bg-amber-50 border-amber-500 text-amber-900' },
+            { label: 'Comercio Mayorista', sub: 'Compra a fábricas', icon: '🚛📦', row: 3, col: 2, isCorrect: false, style: 'bg-slate-50 border-slate-400 text-slate-900' },
+            { label: 'Sector Primario', sub: 'Cultiva trigo', icon: '🌾', row: 1, col: 3, isCorrect: false, style: 'bg-lime-50 border-lime-400 text-lime-900' }
+          ]
+        },
+        {
+          id: 't3_4',
+          question: '🏛️ Una familia viaja a otra ciudad para visitar sus museos, castillos y monumentos históricos. ¿Qué turismo hacen?',
+          options: [
+            { label: 'Turismo Cultural', sub: 'Museos y monumentos', icon: '🏛️🖼️', row: 2, col: 2, isCorrect: true, style: 'bg-indigo-50 border-indigo-500 text-indigo-900' },
+            { label: 'Turismo Deportivo', sub: 'Esquiar o escalar', icon: '⛷️', row: 2, col: 4, isCorrect: false, style: 'bg-sky-50 border-sky-400 text-sky-900' },
+            { label: 'Sol y Playa', sub: 'Ir a la costa', icon: '🏖️', row: 4, col: 3, isCorrect: false, style: 'bg-yellow-50 border-yellow-400 text-yellow-900' }
+          ]
+        },
+        {
+          id: 't3_5',
+          question: '🚌 El autobús urbano y el tren que nos llevan de un sitio a otro forman parte del servicio de:',
+          options: [
+            { label: 'Educación', sub: 'Enseñar en clase', icon: '📚', row: 2, col: 3, isCorrect: false, style: 'bg-blue-50 border-blue-400 text-blue-900' },
+            { label: 'Transporte', sub: 'Mover personas', icon: '🚌🚆', row: 4, col: 2, isCorrect: true, style: 'bg-emerald-50 border-emerald-500 text-emerald-900' },
+            { label: 'Artesanía', sub: 'Hacer vasijas', icon: '🏺', row: 4, col: 4, isCorrect: false, style: 'bg-orange-50 border-orange-400 text-orange-900' }
+          ]
+        }
+      ],
+      tema5: [
+        {
+          id: 't5_1',
+          question: '🧭 Mira la Rosa de los Vientos: Socy está en el centro y camina 2 pasos hacia el NORTE (arriba). ¿A dónde llega?',
+          options: [
+            { label: 'Montaña Norte', sub: 'Arriba (N)', icon: '🏔️⬆️', row: 1, col: 3, isCorrect: true, style: 'bg-emerald-50 border-emerald-500 text-emerald-900' },
+            { label: 'Playa Sur', sub: 'Abajo (S)', icon: '🏖️⬇️', row: 5, col: 3, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Bosque Este', sub: 'Derecha (E)', icon: '🌲➡️', row: 3, col: 5, isCorrect: false, style: 'bg-lime-50 border-lime-400 text-lime-900' }
+          ]
+        },
+        {
+          id: 't5_2',
+          question: '☀️ El Sol siempre sale por el ESTE (a la derecha del mapa). Llevad vuestro robot al faro situado más al ESTE:',
+          options: [
+            { label: 'Faro del Este', sub: 'Derecha (E)', icon: '🌅➡️', row: 3, col: 5, isCorrect: true, style: 'bg-amber-50 border-amber-500 text-amber-900' },
+            { label: 'Cueva Oeste', sub: 'Izquierda (O)', icon: '🪨⬅️', row: 3, col: 1, isCorrect: false, style: 'bg-slate-50 border-slate-400 text-slate-900' },
+            { label: 'Isla Sur', sub: 'Abajo (S)', icon: '🏝️⬇️', row: 5, col: 3, isCorrect: false, style: 'bg-sky-50 border-sky-400 text-sky-900' }
+          ]
+        },
+        {
+          id: 't5_3',
+          question: '⭐ La Estrella Polar siempre nos indica dónde está el NORTE. ¿Qué punto cardinal queda justo a su espalda (abajo)?',
+          options: [
+            { label: 'El Este', sub: 'Por donde sale Sol', icon: '☀️', row: 3, col: 5, isCorrect: false, style: 'bg-yellow-50 border-yellow-400 text-yellow-900' },
+            { label: 'El Sur', sub: 'Opuesto al Norte', icon: '⬇️🧭', row: 5, col: 3, isCorrect: true, style: 'bg-indigo-50 border-indigo-500 text-indigo-900' },
+            { label: 'El Oeste', sub: 'Por donde se esconde', icon: '🌇', row: 3, col: 1, isCorrect: false, style: 'bg-orange-50 border-orange-400 text-orange-900' }
+          ]
+        },
+        {
+          id: 't5_4',
+          question: '🌇 Por la tarde el Sol se esconde por el OESTE (izquierda del mapa). ¡Llevad el robot al refugio del OESTE!',
+          options: [
+            { label: 'Refugio Oeste', sub: 'Izquierda (O)', icon: '🌇⬅️', row: 3, col: 1, isCorrect: true, style: 'bg-orange-50 border-orange-500 text-orange-900' },
+            { label: 'Lago Norte', sub: 'Arriba (N)', icon: '💧⬆️', row: 1, col: 3, isCorrect: false, style: 'bg-blue-50 border-blue-400 text-blue-900' },
+            { label: 'Puerto Este', sub: 'Derecha (E)', icon: '🚢➡️', row: 3, col: 5, isCorrect: false, style: 'bg-teal-50 border-teal-400 text-teal-900' }
+          ]
+        }
+      ],
+      custom: [
+        {
+          id: 'c1',
+          question: '✏️ Pregunta rápida del profe: ¡Llevad vuestro robot hasta la respuesta correcta en el mapa!',
+          options: [
+            { label: 'Opción A', sub: 'Casilla A', icon: '🅰️', row: 2, col: 2, isCorrect: true, style: 'bg-indigo-50 border-indigo-500 text-indigo-900' },
+            { label: 'Opción B', sub: 'Casilla B', icon: '🅱️', row: 2, col: 4, isCorrect: false, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+            { label: 'Opción C', sub: 'Casilla C', icon: '©️', row: 4, col: 3, isCorrect: false, style: 'bg-emerald-50 border-emerald-400 text-emerald-900' }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 4. ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    let state = {
+      mode: 'practice',
+      challengeIndex: 0,
+      teamCount: 4,
+      isRunning: false,
+      roundFinished: false,
+      teams: TEAMS_CONFIG.map(cfg => ({
+        ...cfg,
+        score: 0,
+        program: [], // array de 'A' | 'I' | 'D' | 'L'
+        hiddenCode: false,
+        row: cfg.startRow,
+        col: cfg.startCol,
+        dir: cfg.startDir,
+        visualAngle: DIR_VECTORS[cfg.startDir].angle,
+        mood: 'normal', // 'normal' | 'thinking' | 'happy' | 'sad'
+        ledOn: false,
+        activeBlockIdx: -1
+      }))
+    };
+
+    // =========================================================================
+    // 5. TEMPORIZADOR DE DEBATE EN LIBRETA
+    // =========================================================================
+    let timerSeconds = 120;
+    let timerInterval = null;
+    let timerPaused = true;
+
+    function updateTimerUI() {
+      const m = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+      const s = (timerSeconds % 60).toString().padStart(2, '0');
+      const el = document.getElementById('timerDisplay');
+      el.textContent = `${m}:${s}`;
+      if (timerSeconds <= 15 && timerSeconds > 0 && !timerPaused) {
+        el.classList.add('text-rose-600');
+      } else {
+        el.classList.remove('text-rose-600');
+      }
+    }
+
+    function startTimer(seconds) {
+      AudioEngine.click();
+      clearInterval(timerInterval);
+      timerSeconds = seconds;
+      timerPaused = false;
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        if (!timerPaused) {
+          timerSeconds--;
+          updateTimerUI();
+          if (timerSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerPaused = true;
+            AudioEngine.alarm();
+            showToast('⏰ ¡Tiempo terminado! Equipos, dictad vuestros bloques.');
+          }
+        }
+      }, 1000);
+    }
+
+    function togglePauseTimer() {
+      AudioEngine.click();
+      if (timerSeconds <= 0) {
+        startTimer(120);
+        return;
+      }
+      timerPaused = !timerPaused;
+      if (!timerInterval && !timerPaused) {
+        startTimer(timerSeconds);
+      }
+      updateTimerUI();
+    }
+
+    // =========================================================================
+    // 6. RENDERIZADO DE MARCADOR, PANELES DE BLOQUES Y TABLERO
+    // =========================================================================
+    function getCurrentChallenge() {
+      const list = CHALLENGES_DB[state.mode] || CHALLENGES_DB.practice;
+      if (state.challengeIndex >= list.length) state.challengeIndex = 0;
+      if (state.challengeIndex < 0) state.challengeIndex = list.length - 1;
+      return list[state.challengeIndex];
+    }
+
+    function renderScoreboard() {
+      const sb = document.getElementById('scoreboard');
+      sb.innerHTML = '';
+      for (let i = 0; i < state.teamCount; i++) {
+        const t = state.teams[i];
+        const badge = document.createElement('div');
+        badge.className = `px-2 py-0.5 rounded-lg border text-xs font-extrabold flex items-center gap-1 ${t.badgeBg}`;
+        badge.innerHTML = `<span>🤖</span><span>${t.shortName}:</span><span class="font-display text-sm">${t.score}</span>`;
+        sb.appendChild(badge);
+      }
+    }
+
+    function renderTeamPanels() {
+      for (let i = 0; i < 4; i++) {
+        const container = document.getElementById(`panel-team-${i}`);
+        if (!container) continue;
+
+        if (i >= state.teamCount) {
+          container.innerHTML = '';
+          container.classList.add('hidden');
+          continue;
+        }
+        container.classList.remove('hidden');
+
+        const team = state.teams[i];
+        const blocksHtml = team.program.length === 0
+          ? `<div class="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs font-bold p-2 border-2 border-dashed border-slate-200 rounded-xl">
+               <span>Sin bloques aún</span>
+               <span class="text-[10px] font-semibold mt-0.5">Pulsa A, I, D o L para añadir</span>
+             </div>`
+          : team.program.map((cmd, idx) => {
+              const isActive = team.activeBlockIdx === idx;
+              if (team.hiddenCode && !state.isRunning && !state.roundFinished) {
+                return `
+                  <div class="scratch-block bg-slate-600 border-slate-700 ${isActive ? 'block-active' : ''}">
+                    <span>🙈 Bloque #${idx + 1} (Oculto)</span>
+                    <span class="text-[10px] opacity-75">?</span>
+                  </div>`;
+              }
+              const meta = getBlockMeta(cmd);
+              return `
+                <div class="scratch-block ${meta.cssClass} ${isActive ? 'block-active' : ''}">
+                  <span>${idx + 1}. ${meta.label}</span>
+                  <span class="bg-black/20 px-1.5 py-0.2 rounded text-[10px]">${cmd}</span>
+                </div>`;
+            }).join('');
+
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border-2 ${team.borderClass} shadow-sm flex flex-col h-full overflow-hidden">
+            <!-- Cabecera del equipo -->
+            <div class="${team.headerBg} text-white px-3 py-1.5 flex items-center justify-between">
+              <div>
+                <div class="font-display font-bold text-sm leading-tight flex items-center gap-1.5">
+                  <span>🤖 ${team.name}</span>
+                </div>
+                <div class="text-[10px] font-bold opacity-90">${team.cornerLabel}</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="toggleHideCode(${i})" class="btn-tactile bg-white/20 hover:bg-white/30 text-white text-xs px-2 py-1 rounded-lg font-bold" title="Ocultar/Mostrar código para que no copien">
+                  ${team.hiddenCode ? '👁️ Ver' : '🙈 Ocultar'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Botonera rápida de bloques estilo mBlock -->
+            <div class="p-1.5 ${team.bgLight} border-b border-slate-200 grid grid-cols-2 gap-1">
+              <button onclick="addCommand(${i}, 'A')" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-[#4c97ff] hover:bg-[#3b82f6] disabled:opacity-50 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg shadow-xs flex items-center justify-between">
+                <span>⬆️ Avanzar</span>
+                <span class="bg-black/20 px-1.5 rounded text-[10px]">A</span>
+              </button>
+              <button onclick="addCommand(${i}, 'I')" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-[#4c97ff] hover:bg-[#3b82f6] disabled:opacity-50 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg shadow-xs flex items-center justify-between">
+                <span>↩️ Izquierda</span>
+                <span class="bg-black/20 px-1.5 rounded text-[10px]">I</span>
+              </button>
+              <button onclick="addCommand(${i}, 'D')" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-[#4c97ff] hover:bg-[#3b82f6] disabled:opacity-50 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg shadow-xs flex items-center justify-between">
+                <span>↪️ Derecha</span>
+                <span class="bg-black/20 px-1.5 rounded text-[10px]">D</span>
+              </button>
+              <button onclick="addCommand(${i}, 'L')" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-[#9966ff] hover:bg-[#8b5cf6] disabled:opacity-50 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg shadow-xs flex items-center justify-between">
+                <span>💡 Luz Verde</span>
+                <span class="bg-black/20 px-1.5 rounded text-[10px]">L</span>
+              </button>
+            </div>
+
+            <!-- Lista de bloques apilados -->
+            <div id="blocks-list-${i}" class="blocks-container flex-1 p-2 overflow-y-auto max-h-[165px] lg:max-h-[210px] bg-white">
+              ${blocksHtml}
+            </div>
+
+            <!-- Pie de panel: Borrar último / Limpiar -->
+            <div class="px-2 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-1.5">
+              <span class="text-[11px] font-extrabold text-slate-500">Pasos: ${team.program.length}</span>
+              <div class="flex items-center gap-1">
+                <button onclick="undoCommand(${i})" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-slate-200 hover:bg-slate-300 disabled:opacity-50 text-slate-700 font-extrabold text-[11px] px-2 py-1 rounded-lg">
+                  ⌫ Último
+                </button>
+                <button onclick="clearTeamProgram(${i})" ${state.isRunning ? 'disabled' : ''} class="btn-tactile bg-rose-100 hover:bg-rose-200 disabled:opacity-50 text-rose-700 font-extrabold text-[11px] px-2 py-1 rounded-lg">
+                  🗑️ Todo
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Auto-scroll al final de la pila de bloques
+        const listEl = document.getElementById(`blocks-list-${i}`);
+        if (listEl) listEl.scrollTop = listEl.scrollHeight;
+      }
+    }
+
+    function getBlockMeta(cmd) {
+      switch (cmd) {
+        case 'A': return { label: 'Avanzar 1 paso', cssClass: 'block-move' };
+        case 'I': return { label: 'Girar izquierda 90°', cssClass: 'block-move' };
+        case 'D': return { label: 'Girar derecha 90°', cssClass: 'block-move' };
+        case 'L': return { label: 'Luz Verde + 😊', cssClass: 'block-looks' };
+        default:  return { label: cmd, cssClass: 'block-move' };
+      }
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('boardContainer');
+      const challenge = getCurrentChallenge();
+
+      // Actualizar texto de pregunta y badge
+      const modeNames = {
+        practice: 'Modo Práctica',
+        tema1: 'Tema 1 · Señales y Localidad',
+        tema3: 'Tema 3 · Sector Terciario',
+        tema5: 'Tema 5 · Rosa de los Vientos',
+        custom: 'Pregunta Rápida'
+      };
+      const totalInMode = CHALLENGES_DB[state.mode].length;
+      document.getElementById('challengeBadge').textContent = `${modeNames[state.mode]} · Reto ${state.challengeIndex + 1}/${totalInMode}`;
+      document.getElementById('questionText').textContent = challenge.question;
+
+      const btnEditCustom = document.getElementById('btnEditCustom');
+      if (state.mode === 'custom') {
+        btnEditCustom.classList.remove('hidden');
+      } else {
+        btnEditCustom.classList.add('hidden');
+      }
+
+      // Construir las 49 celdas (7x7)
+      let cellsHtml = '';
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 7; c++) {
+          // Comprobar si es una esquina de salida
+          let cornerBadge = '';
+          const cornerTeam = state.teams.find((t, idx) => idx < state.teamCount && t.startRow === r && t.startCol === c);
+          if (cornerTeam) {
+            cornerBadge = `<span class="absolute top-0.5 left-1 text-[9px] font-black opacity-60" style="color:${cornerTeam.colorHex}">SALIDA</span>`;
+          }
+
+          // Comprobar si hay una tarjeta de opción en esta celda
+          const optIdx = challenge.options.findIndex(o => o.row === r && o.col === c);
+          let optionHtml = '';
+          if (optIdx !== -1) {
+            const opt = challenge.options[optIdx];
+            const letter = ['A', 'B', 'C'][optIdx] || '★';
+            const revealRing = state.roundFinished
+              ? (opt.isCorrect ? 'ring-4 ring-emerald-500 scale-105 bg-emerald-100' : 'opacity-45 grayscale')
+              : 'target-pulse';
+
+            optionHtml = `
+              <div class="w-[90%] h-[90%] rounded-xl border-2 ${opt.style} ${revealRing} flex flex-col items-center justify-center p-0.5 text-center shadow-xs transition-all duration-300 z-10">
+                ${!challenge.isPractice ? `<span class="text-[9px] font-black uppercase px-1 rounded bg-white/80 leading-none mb-0.5">${letter}</span>` : ''}
+                <span class="text-base md:text-xl leading-none">${opt.icon}</span>
+                <span class="text-[9px] md:text-[10px] font-extrabold leading-tight line-clamp-2 mt-0.5">${opt.label}</span>
+              </div>
+            `;
+          }
+
+          cellsHtml += `
+            <div class="board-cell" data-row="${r}" data-col="${c}">
+              ${cornerBadge}
+              ${optionHtml}
+            </div>
+          `;
+        }
+      }
+
+      // Añadir los robots activos encima del tablero
+      let robotsHtml = '';
+      for (let i = 0; i < state.teamCount; i++) {
+        const t = state.teams[i];
+        const topPct = (t.row * 100) / 7;
+        const leftPct = (t.col * 100) / 7;
+
+        // Expresión en la matriz LED de Codey Rocky
+        let faceEyes = '• •';
+        let faceMouth = '◡';
+        if (t.mood === 'happy') { faceEyes = '^ ^'; faceMouth = 'D'; }
+        else if (t.mood === 'sad') { faceEyes = 'x x'; faceMouth = '︵'; }
+        else if (t.mood === 'thinking') { faceEyes = 'o o'; faceMouth = 'o'; }
+
+        const ledGlow = t.ledOn ? 'box-shadow: 0 0 14px 4px #22c55e;' : 'box-shadow: 0 3px 8px rgba(0,0,0,0.3);';
+
+        robotsHtml += `
+          <div id="robot-entity-${i}" class="robot-entity" style="top: ${topPct}%; left: ${leftPct}%; transform: rotate(${t.visualAngle}deg);">
+            <div class="relative w-[78%] h-[78%] rounded-xl border-2 border-white flex flex-col items-center justify-center" style="background-color: ${t.colorHex}; ${ledGlow}">
+              <!-- Pantalla LED negra característica de Codey -->
+              <div class="w-[74%] h-[62%] bg-slate-900 rounded-md flex flex-col items-center justify-center text-cyan-300 font-mono leading-none border border-slate-700">
+                <span class="text-[8px] md:text-[9px] font-bold tracking-tighter">${faceEyes}</span>
+                <span class="text-[8px] md:text-[9px] font-bold leading-none">${faceMouth}</span>
+              </div>
+              <!-- Flecha frontal que indica hacia dónde avanza el robot -->
+              <div class="absolute -right-2 top-1/2 -translate-y-1/2 w-0 h-0 border-t-[6px] border-t-transparent border-b-[6px] border-b-transparent border-l-[8px] border-l-white drop-shadow"></div>
+              <!-- Etiqueta número de equipo -->
+              <span class="absolute -top-2 -left-1.5 bg-slate-900 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center border border-white" style="transform: rotate(${-t.visualAngle}deg);">
+                ${i + 1}
+              </span>
+            </div>
+          </div>
+        `;
+      }
+
+      board.innerHTML = cellsHtml + robotsHtml;
+    }
+
+    // =========================================================================
+    // 7. ACCIONES DE PROGRAMACIÓN POR BLOQUES (CON UN CLIC)
+    // =========================================================================
+    function addCommand(teamIdx, cmd) {
+      if (state.isRunning) return;
+      if (state.teams[teamIdx].program.length >= 16) {
+        showToast('⚠️ Máximo 16 bloques por equipo.');
+        return;
+      }
+      AudioEngine.click();
+      state.teams[teamIdx].program.push(cmd);
+      renderTeamPanels();
+    }
+
+    function undoCommand(teamIdx) {
+      if (state.isRunning) return;
+      AudioEngine.click();
+      state.teams[teamIdx].program.pop();
+      renderTeamPanels();
+    }
+
+    function clearTeamProgram(teamIdx) {
+      if (state.isRunning) return;
+      AudioEngine.click();
+      state.teams[teamIdx].program = [];
+      renderTeamPanels();
+    }
+
+    function clearAllTeamsPrograms() {
+      if (state.isRunning) return;
+      AudioEngine.click();
+      state.teams.forEach(t => { t.program = []; });
+      resetPositionsOnly();
+      showToast('🧹 Códigos de todos los equipos borrados.');
+    }
+
+    function toggleHideCode(teamIdx) {
+      AudioEngine.click();
+      state.teams[teamIdx].hiddenCode = !state.teams[teamIdx].hiddenCode;
+      renderTeamPanels();
+    }
+
+    function resetPositionsOnly() {
+      if (state.isRunning) return;
+      state.roundFinished = false;
+      state.teams.forEach(t => {
+        t.row = t.startRow;
+        t.col = t.startCol;
+        t.dir = t.startDir;
+        t.visualAngle = DIR_VECTORS[t.startDir].angle;
+        t.mood = 'normal';
+        t.ledOn = false;
+        t.activeBlockIdx = -1;
+      });
+      renderTeamPanels();
+      renderBoard();
+    }
+
+    // =========================================================================
+    // 8. EJECUCIÓN SIMULTÁNEA Y CÁLCULO DE PUNTOS POR APROXIMACIÓN
+    // =========================================================================
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function runAllRobots() {
+      if (state.isRunning) return;
+
+      // Comprobar si al menos un equipo tiene bloques
+      const activeTeams = state.teams.slice(0, state.teamCount);
+      const maxSteps = Math.max(...activeTeams.map(t => t.program.length));
+      if (maxSteps === 0) {
+        showToast('⚠️ Añade primero los bloques de al menos un equipo.');
+        return;
+      }
+
+      // Colocar en salida antes de arrancar
+      resetPositionsOnly();
+      state.isRunning = true;
+      document.getElementById('btnRunAll').disabled = true;
+      document.getElementById('btnRunAll').classList.add('opacity-60');
+
+      activeTeams.forEach(t => { t.mood = 'thinking'; });
+      renderBoard();
+      await sleep(300);
+
+      // Ejecutar paso a paso simultáneamente
+      for (let step = 0; step < maxSteps; step++) {
+        let anyMoved = false;
+        let anyTurned = false;
+        let anyLed = false;
+        let bumpedTeams = [];
+
+        for (let i = 0; i < state.teamCount; i++) {
+          const team = state.teams[i];
+          if (step < team.program.length) {
+            team.activeBlockIdx = step;
+            const cmd = team.program[step];
+
+            if (cmd === 'A') {
+              const vec = DIR_VECTORS[team.dir];
+              const nextR = team.row + vec.dr;
+              const nextC = team.col + vec.dc;
+              if (nextR >= 0 && nextR < 7 && nextC >= 0 && nextC < 7) {
+                team.row = nextR;
+                team.col = nextC;
+                anyMoved = true;
+              } else {
+                bumpedTeams.push(i);
+              }
+            } else if (cmd === 'I') {
+              team.dir = (team.dir + 3) % 4;
+              team.visualAngle -= 90;
+              anyTurned = true;
+            } else if (cmd === 'D') {
+              team.dir = (team.dir + 1) % 4;
+              team.visualAngle += 90;
+              anyTurned = true;
+            } else if (cmd === 'L') {
+              team.ledOn = true;
+              team.mood = 'happy';
+              anyLed = true;
+            }
+          } else {
+            team.activeBlockIdx = -1;
+          }
+        }
+
+        // Sonidos sincronizados del paso
+        if (bumpedTeams.length > 0) AudioEngine.bump();
+        else if (anyLed) AudioEngine.led();
+        else if (anyMoved) AudioEngine.step();
+        else if (anyTurned) AudioEngine.turn();
+
+        renderTeamPanels();
+        renderBoard();
+
+        // Animación de choque si algún robot tocó el borde
+        bumpedTeams.forEach(idx => {
+          const el = document.getElementById(`robot-entity-${idx}`);
+          if (el) el.classList.add('bump-anim');
+        });
+
+        await sleep(540);
+      }
+
+      // Fin de ejecución: evaluar resultados y proximidad
+      state.teams.forEach(t => { t.activeBlockIdx = -1; });
+      state.isRunning = false;
+      state.roundFinished = true;
+      document.getElementById('btnRunAll').disabled = false;
+      document.getElementById('btnRunAll').classList.remove('opacity-60');
+
+      evaluateRoundResults();
+    }
+
+    function evaluateRoundResults() {
+      const challenge = getCurrentChallenge();
+      const correctOpt = challenge.options.find(o => o.isCorrect) || challenge.options[0];
+      const wrongOpts = challenge.options.filter(o => !o.isCorrect);
+
+      const roundSummary = [];
+
+      for (let i = 0; i < state.teamCount; i++) {
+        const team = state.teams[i];
+        // Distancia Manhattan (en pasos de cuadrícula) hasta la casilla correcta
+        const dist = Math.abs(team.row - correctOpt.row) + Math.abs(team.col - correctOpt.col);
+        const landedOnWrong = wrongOpts.some(w => w.row === team.row && w.col === team.col);
+
+        let pointsEarned = 0;
+        let statusText = '';
+
+        if (dist === 0) {
+          pointsEarned = 100;
+          statusText = '🎯 ¡Diana exacta en la respuesta correcta!';
+          if (team.ledOn) {
+            pointsEarned += 20;
+            statusText += ' (+20 pts por Luz Verde 💡)';
+          }
+          team.mood = 'happy';
+        } else if (landedOnWrong) {
+          pointsEarned = 0;
+          statusText = '❌ Cayó sobre una opción incorrecta';
+          team.mood = 'sad';
+        } else if (dist === 1) {
+          pointsEarned = 70;
+          statusText = '🔥 ¡Muy cerca! A solo 1 casilla de distancia';
+          team.mood = 'happy';
+        } else if (dist === 2) {
+          pointsEarned = 40;
+          statusText = '👍 Buena aproximación (a 2 casillas)';
+          team.mood = 'normal';
+        } else if (dist === 3) {
+          pointsEarned = 20;
+          statusText = '🧭 En camino (a 3 casillas)';
+          team.mood = 'normal';
+        } else {
+          pointsEarned = 0;
+          statusText = `📍 Se quedó lejos (a ${dist} casillas)`;
+          team.mood = 'sad';
+        }
+
+        // Sumar al marcador global (incluso en práctica para motivar, o se puede reiniciar con "0 pts")
+        team.score += pointsEarned;
+
+        roundSummary.push({
+          team,
+          dist,
+          pointsEarned,
+          statusText
+        });
+      }
+
+      // Ordenar ranking de la ronda (mayor puntuación primero, luego menor distancia)
+      roundSummary.sort((a, b) => b.pointsEarned - a.pointsEarned || a.dist - b.dist);
+
+      renderTeamPanels();
+      renderBoard();
+      renderScoreboard();
+
+      if (roundSummary.some(r => r.pointsEarned >= 70)) {
+        AudioEngine.win();
+      }
+
+      showResultsModal(correctOpt, roundSummary);
+    }
+
+    function showResultsModal(correctOpt, summary) {
+      document.getElementById('resultCorrectAnswerText').textContent =
+        `Respuesta correcta: ${correctOpt.icon} ${correctOpt.label} (${correctOpt.sub})`;
+
+      const list = document.getElementById('resultsList');
+      list.innerHTML = summary.map((item, rank) => {
+        const medal = rank === 0 && item.pointsEarned > 0 ? '🥇' : (rank === 1 && item.pointsEarned > 0 ? '🥈' : (rank === 2 && item.pointsEarned > 0 ? '🥉' : '🤖'));
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-2xl border-2 ${item.team.borderClass} ${item.team.bgLight}">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">${medal}</span>
+              <div>
+                <div class="font-display font-bold text-sm text-slate-800">${item.team.name}</div>
+                <div class="text-xs font-bold text-slate-600">${item.statusText}</div>
+              </div>
+            </div>
+            <div class="font-display font-extrabold text-base md:text-lg px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-800">
+              +${item.pointsEarned} pts
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const modal = document.getElementById('resultsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResultsModal() {
+      const modal = document.getElementById('resultsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function repeatRound() {
+      closeResultsModal();
+      resetPositionsOnly();
+    }
+
+    function nextChallengeFromModal() {
+      closeResultsModal();
+      nextChallenge();
+    }
+
+    // =========================================================================
+    // 9. NAVEGACIÓN DE RETOS, TTS Y PREGUNTA RÁPIDA
+    // =========================================================================
+    function nextChallenge() {
+      if (state.isRunning) return;
+      AudioEngine.click();
+      const list = CHALLENGES_DB[state.mode];
+      state.challengeIndex = (state.challengeIndex + 1) % list.length;
+      state.teams.forEach(t => { t.program = []; t.hiddenCode = false; });
+      resetPositionsOnly();
+    }
+
+    function prevChallenge() {
+      if (state.isRunning) return;
+      AudioEngine.click();
+      const list = CHALLENGES_DB[state.mode];
+      state.challengeIndex = (state.challengeIndex - 1 + list.length) % list.length;
+      state.teams.forEach(t => { t.program = []; t.hiddenCode = false; });
+      resetPositionsOnly();
+    }
+
+    function speakCurrentQuestion() {
+      if (!('speechSynthesis' in window)) {
+        showToast('🔇 Tu navegador no soporta lectura en voz alta.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const challenge = getCurrentChallenge();
+      let textToRead = challenge.question.replace(/[🎯⭐💡🔺⭕👀🏛️🔵🚑🛒☀️🌇🧭✏️]/g, '');
+      if (!challenge.isPractice) {
+        const optsText = challenge.options.map((o, i) => `Opción ${['A', 'B', 'C'][i]}: ${o.label}`).join('. ');
+        textToRead += '. ' + optsText;
+      }
+      const utter = new SpeechSynthesisUtterance(textToRead);
+      utter.lang = 'es-ES';
+      utter.rate = 0.95;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function openCustomModal() {
+      const modal = document.getElementById('customQuestionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCustomModal() {
+      const modal = document.getElementById('customQuestionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveCustomQuestion() {
+      const q = document.getElementById('customQInput').value.trim() || '✏️ Pregunta rápida del profe: ¡Id a la respuesta correcta!';
+      const o0 = document.getElementById('customOpt0').value.trim() || 'Opción A';
+      const o1 = document.getElementById('customOpt1').value.trim() || 'Opción B';
+      const o2 = document.getElementById('customOpt2').value.trim() || 'Opción C';
+      const correctRadio = document.querySelector('input[name="customCorrect"]:checked');
+      const correctIdx = correctRadio ? parseInt(correctRadio.value, 10) : 0;
+
+      CHALLENGES_DB.custom[0] = {
+        id: 'c_' + Date.now(),
+        question: q,
+        options: [
+          { label: o0, sub: 'Opción A', icon: '🅰️', row: 2, col: 2, isCorrect: correctIdx === 0, style: 'bg-indigo-50 border-indigo-500 text-indigo-900' },
+          { label: o1, sub: 'Opción B', icon: '🅱️', row: 2, col: 4, isCorrect: correctIdx === 1, style: 'bg-amber-50 border-amber-400 text-amber-900' },
+          { label: o2, sub: 'Opción C', icon: '©️', row: 4, col: 3, isCorrect: correctIdx === 2, style: 'bg-emerald-50 border-emerald-400 text-emerald-900' }
+        ]
+      };
+
+      closeCustomModal();
+      state.teams.forEach(t => { t.program = []; });
+      resetPositionsOnly();
+      showToast('✅ Pregunta colocada en el tablero.');
+    }
+
+    function resetAllScores() {
+      AudioEngine.click();
+      state.teams.forEach(t => { t.score = 0; });
+      renderScoreboard();
+      showToast('🔄 Marcador reiniciado a 0 puntos.');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastBanner');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toast._timeout);
+      toast._timeout = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 10. INICIALIZACIÓN Y EVENTOS
+    // =========================================================================
+    document.getElementById('modeSelect').addEventListener('change', (e) => {
+      AudioEngine.click();
+      state.mode = e.target.value;
+      state.challengeIndex = 0;
+      state.teams.forEach(t => { t.program = []; t.hiddenCode = false; });
+      resetPositionsOnly();
+      if (state.mode === 'custom') {
+        openCustomModal();
+      }
+    });
+
+    document.getElementById('teamCountSelect').addEventListener('change', (e) => {
+      AudioEngine.click();
+      state.teamCount = parseInt(e.target.value, 10);
+      resetPositionsOnly();
+      renderScoreboard();
+    });
+
+    window.onload = function () {
+      updateTimerUI();
+      renderScoreboard();
+      renderTeamPanels();
+      renderBoard();
+    };
+  </script>
+</body>
+</html>
